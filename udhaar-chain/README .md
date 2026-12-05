@@ -167,7 +167,7 @@ npm test
    ```
 3. On GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch →
    Branch: `main` / `(root)` → Save**.
-4. After about a minute the app is live at `https://<you>.github.io/udhaar-chain/`.
+4. After about a minute the app is live at `https://umairhabib971-a.github.io/Hakhathon_Udhaar/`.
 5. Open it once on each phone (online), then **Add to Home Screen**. It now works in airplane mode.
 
 When you change any file, bump `VERSION` in `sw.js` so phones fetch the update.
