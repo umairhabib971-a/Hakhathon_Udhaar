@@ -7,6 +7,46 @@ Softcom '27 Hackathon · Theme: **Jugaad 2.0** (ACM GIKI)
 Udhaar Chain gives a kiryana shopkeeper and their customer **the same signed record of credit (udhaar)** that neither can quietly change. Every entry is linked by a SHA-256 hash chain and signed by **both** phones. The phones sync by scanning QR codes, so it works fully in **airplane mode**.
 
 > Live demo: `https://umairhabib971-a.github.io/Hakhathon_Udhaar/`
+
+---
+
+## The problem
+
+In kiryana shops across Pakistan, goods are sold on credit (**udhaar**) and written in a paper notebook (**khata**) that belongs to the shopkeeper alone.
+
+1. **One-sided record.** Only the shopkeeper holds the record; the customer has nothing of their own to check against.
+2. **Disputes.** "I only owed 500, not 800." Without a shared record, neither side can prove what was agreed, and trust breaks down on both sides.
+3. **Fragile records.** The notebook can be lost, damaged, misread or quietly changed.
+4. **Existing apps don't fix this.** Digital khata apps are mostly single-owner ledgers kept by the shopkeeper, usually in the cloud. The customer gets a message or a report, not an independent, tamper-evident copy, and the apps need internet and an account.
+
+## Who it is for
+
+| User | Situation | What they need |
+|---|---|---|
+| **Kiryana shopkeeper** (primary) | Gives credit to regular customers in a mohalla; entry-level smartphone, patchy data, power cuts; more comfortable in Urdu than English | Record credit and part-payments in seconds, in Urdu, even offline, and be protected from "I never took that" |
+| **Customer with a smartphone** | Buys on credit and repays in pieces | Their own signed copy of the record, to check the balance anytime and prove what they paid |
+| **Customer without a smartphone, or with low literacy** | Basic phone or no phone; may not read numbers easily | Read-aloud in Urdu, thumb confirmation, a paper slip with a check code, an SMS receipt |
+
+**Moment of use:** the few seconds at the counter when a customer takes goods on credit or pays back part of what they owe.
+
+**Success in two minutes:** the shopkeeper records an entry in Urdu, the customer approves it on their own phone, and **both screens show the same balance**, with no internet.
+
+## Constraints we designed for
+
+| Constraint | How Udhaar Chain meets it |
+|---|---|
+| No or weak internet (2G) | Works fully in airplane mode after the first visit |
+| Low-end phones | Small plain-JavaScript web app, no framework, no install |
+| Power cuts and low battery | Every entry is saved the moment it is confirmed; Power Mode |
+| Low literacy, Urdu speakers | Urdu-first interface, Urdu speech, banknote pictures, icons and shapes |
+| No accounts, no cost | Keys made on the phone; free static hosting; no server, no paid services, no AI |
+
+## Our answer
+
+Udhaar Chain turns the notebook into a **shared truth**: every entry is signed by **both** phones and linked in a hash chain, so neither side can invent or change an entry alone, and any edit shows a warning. The phones exchange entries by **QR code**, so no network is needed. It is best described as a **dispute-proof trust layer for credit**, not just another khata app.
+
+---
+
 ## Features
 
 ### A. Core ledger (trust between shop and customer)
@@ -75,6 +115,138 @@ Udhaar Chain gives a kiryana shopkeeper and their customer **the same signed rec
 41. **Two phones on one laptop** using `?profile=customer` in the address, or the account switcher.
 42. **16 automated backend tests** (`npm test`) that simulate two phones.
 
+## Logical structure (architecture)
+
+Udhaar Chain is a **serverless, offline-first web app**. There is no backend server: the "backend" runs inside each phone's browser, and the two phones talk to each other by QR code.
+
+### 1. Layers
+
+```mermaid
+flowchart TB
+    subgraph PHONE["Each phone (shopkeeper or customer)"]
+        UI["1. Presentation layer<br/>js/app.js · js/ui/*<br/>screens, navigation bar, keypad, thumb pad,<br/>QR show/scan, Urdu/English, speech"]
+        API["2. Application layer (API)<br/>js/core/api.js · accounts.js<br/>the only functions the screens call"]
+        DOMAIN["3. Domain layer (rules)<br/>js/core/chain.js · protocol.js<br/>hash chain, balance, business rules,<br/>verification, dispute finder, QR messages"]
+        SEC["4. Security layer<br/>js/core/crypto.js<br/>ECDSA P-256 signatures, SHA-256,<br/>PBKDF2 + AES-GCM encryption"]
+        DATA["5. Data layer<br/>js/core/store.js · db.js<br/>encrypted records in IndexedDB"]
+        UI --> API --> DOMAIN
+        API --> SEC
+        API --> DATA
+        DATA --> SEC
+    end
+    SW["Service worker (sw.js)<br/>caches the app + Urdu audio → offline"]
+    HOST["GitHub Pages<br/>static files only, used once"]
+    OTHER["Other phone"]
+    HOST -->|first visit| SW --> UI
+    UI <-->|"QR codes (screen → camera)"| OTHER
+```
+
+| # | Layer | Files | Responsibility |
+|---|---|---|---|
+| 1 | Presentation | `js/app.js`, `js/ui/*` | Screens for both roles, routing, navigation bar, QR show/scan, speech, text in Urdu and English |
+| 2 | Application (API) | `js/core/api.js`, `js/core/accounts.js` | Use cases: pair, propose, review, approve, compare, passport, shops, accounts. The UI calls **only** this layer |
+| 3 | Domain | `js/core/chain.js`, `js/core/protocol.js` | Rules that both phones apply identically: hash chain, balance, validation, verification, QR message format |
+| 4 | Security | `js/core/crypto.js` | Key pairs, signing and verifying, hashing, PIN-based encryption (WebCrypto only) |
+| 5 | Data | `js/core/store.js`, `js/core/db.js` | Encrypted storage in IndexedDB; a write is confirmed only after it is committed |
+| – | Offline runtime | `sw.js`, `manifest.webmanifest` | Caches every file so the app opens with no internet; installable to the home screen |
+
+**Rule of integration:** screens never touch the database, crypto or QR format directly. They call `api.js`, which throws short error codes (e.g. `overpay`, `bad-signature`) that the UI turns into Urdu or English messages.
+
+### 2. Main modules
+
+```
+Udhaar Chain
+├── Shopkeeper module
+│   ├── Shops ............ several shops, each with its own key and customers
+│   ├── Customers ........ pair by QR, or add without a smartphone
+│   ├── Entries .......... credit, payment, correction, settled
+│   ├── Angootha Mode .... read-aloud + thumb hold + optional slip photo
+│   ├── Slips & SMS ...... check code, "Check slip", SMS receipt
+│   └── Udhaar Passport .. signed proof of full repayment
+├── Customer module
+│   ├── Shops ............ join any number of shops
+│   ├── Review ........... check, approve or reject the shop's entries
+│   ├── "I paid" ......... record a cash payment for the shop to approve
+│   └── Passports ........ store and show to other shops
+├── Shared module
+│   ├── Dispute finder ... compare two phones, find the first different entry
+│   ├── Scanner .......... one handler for every QR type
+│   └── Settings ......... language, numerals, Power Mode, voice, backup
+└── Platform module
+    ├── Accounts ......... several encrypted accounts per device, PIN lockout
+    ├── Offline .......... service worker cache, crash-safe saving, auto-update
+    └── Speech ........... phone Urdu voice, else bundled Urdu clips
+```
+
+### 3. Data model
+
+```mermaid
+erDiagram
+    ACCOUNT ||--o{ SHOP : "runs (shopkeeper)"
+    SHOP ||--o{ LEDGER : "has customers"
+    LEDGER ||--o{ ENTRY : "chain of"
+    LEDGER ||--o| PENDING : "waiting proposal"
+    ENTRY ||--o| EVIDENCE_PHOTO : "optional (thumb mode)"
+    ACCOUNT ||--o{ PASSPORT : "stores (customer)"
+    ACCOUNT {
+        string role "shop or customer"
+        string publicKey
+        string encryptedPrivateKey
+    }
+    SHOP {
+        string name
+        string publicKey
+    }
+    LEDGER {
+        string lid
+        string mode "paired or nophone"
+        string shopPub
+        string custPub
+    }
+    ENTRY {
+        int seq
+        string type "C P X S"
+        int amount
+        string prevHash
+        string hash
+        string shopSig
+        string custSig
+    }
+```
+
+- **Ledger** = one shop–customer pair. Its ID is derived from both public keys, so both phones compute the same ID.
+- **Entry** = one signed record. `prevHash` links it to the entry before; `hash` is SHA-256 of the entry's canonical JSON.
+- Everything except the role and public keys is **encrypted with the user's PIN** before it is stored.
+
+### 4. How an entry travels (two signatures, no network)
+`mermaid
+sequenceDiagram
+    participant S as Shopkeeper phone
+    participant C as Customer phone
+    S->>S: Enter credit Rs 500, check rules, build entry, link to last hash, sign
+    S-->>C: QR code (entry + shop signature)
+    C->>C: Verify signature, hash, link to own last entry, rules
+    C->>C: Read aloud in Urdu, customer approves, sign, save
+    C-->>S: QR code (customer signature)
+    S->>S: Verify customer signature, save
+    Note over S,C: Both phones now hold the same entry with both signatures and show the same balance
+```
+
+The same flow runs in reverse for **"I paid"** (the customer proposes, the shopkeeper approves). For customers **without a smartphone**, the shopkeeper's phone records the entry in Angootha Mode, signed by the shop only and clearly labelled as lighter protection.
+
+### 5. QR messages
+
+| Code | From → To | Purpose |
+|---|---|---|
+| `PO` | shop → customer | Pairing offer (shop name + public key) |
+| `PA` | customer → shop | Pairing accept (customer name + key, signed) |
+| `EP` | proposer → other side | Entry proposal (entry + proposer's signature) |
+| `EA` / `ER` | approver → proposer | Approval or rejection (signed) |
+| `HC` | either → either | Dispute finder fingerprints |
+| `PP` | shop → customer / any shop | Udhaar Passport (signed) |
+
+Every QR is plain text `UC1.{json}`; a proposal is about 300–450 bytes.
+
 ---
 
 ## How it works offline
@@ -89,6 +261,7 @@ Udhaar Chain gives a kiryana shopkeeper and their customer **the same signed rec
 
 ## Folder structure
 
+```
 udhaar-chain/
 ├── index.html               App shell (loads CSS, QR libs, app.js)
 ├── manifest.webmanifest     PWA manifest ("Add to Home Screen")
@@ -159,10 +332,10 @@ npm test
 
 1. Create a **public** repository named `udhaar-chain` on GitHub.
 2. Upload all files in this folder (drag-and-drop on GitHub works, or use git):
-   bash
+   ```bash
    git init && git add . && git commit -m "Udhaar Chain"
    git branch -M main
-   git remote add origin https://github.com/<you>/udhaar-chain.git
+   git remote add origin https://umairhabib971-a.github.io/Hakhathon_Udhaar/
    git push -u origin main
    ```
 3. On GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch →
@@ -201,7 +374,7 @@ When you change any file, bump `VERSION` in `sw.js` so phones fetch the update.
 
 Fill in after testing: lowest-spec phone, scan speed, battery use in normal and Power Mode.
 
-
+---
 
 ## Honest limits
 
