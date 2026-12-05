@@ -6,38 +6,74 @@ Softcom '27 Hackathon · Theme: **Jugaad 2.0** (ACM GIKI)
 
 Udhaar Chain gives a kiryana shopkeeper and their customer **the same signed record of credit (udhaar)** that neither can quietly change. Every entry is linked by a SHA-256 hash chain and signed by **both** phones. The phones sync by scanning QR codes, so it works fully in **airplane mode**.
 
-> Live demo: `https://<your-github-username>.github.io/udhaar-chain/`
-
----
-
+> Live demo: `https://umairhabib971-a.github.io/Hakhathon_Udhaar/`
 ## Features
 
-| | Shopkeeper | Customer |
-|---|---|---|
-| Pair by QR (no account) | ✅ | ✅ |
-| Credit, part-payments, correction, settled | ✅ proposes + signs | ✅ approves + signs on own phone |
-| "I paid": customer records a cash payment, shop approves | ✅ approves | ✅ proposes (payments only) |
-| Bottom navigation bar (Home, Scan, Slip/Passports, Settings) | ✅ | ✅ |
-| Several shops per shopkeeper, each with its own key and any number of customers (count + search) | ✅ | ✅ sees each shop separately |
-| Several accounts per device, switch / erase from the lock screen | ✅ | ✅ |
-| Wrong-PIN lockout (5 tries, then 30 s doubling) | ✅ | ✅ |
-| Auto-update: new version installs and reloads once | ✅ | ✅ |
-| Own copy of the ledger, works offline | ✅ | ✅ |
-| Tamper warning (hash chain + signatures) | ✅ | ✅ |
-| Dispute finder: shows the first entry where the phones differ | ✅ | ✅ |
-| Udhaar Passport: signed proof of full repayment, verifiable by any shop offline | makes | stores + shows |
-| Angootha Mode for customers without a smartphone (read-aloud + thumb hold + optional inked-slip photo hashed into the chain) | ✅ | — |
-| Paper slip with 6-character check code + "Check slip" screen | ✅ | — |
-| SMS receipt through the phone's own SMS app (Roman Urdu) | ✅ | — |
-| Urdu (RTL) / English, Urdu or Western numerals | ✅ | ✅ |
-| Read-aloud, talking keypad, rupee-note pictures, shapes + colours | ✅ | ✅ |
-| **Urdu speech always in Urdu, offline**: phone's Urdu voice, else bundled Urdu clips | ✅ | ✅ |
-| Power Mode (dark, no animation; auto on low battery where supported) | ✅ | ✅ |
-| PIN-encrypted storage, encrypted backup file | ✅ | ✅ |
+### A. Core ledger (trust between shop and customer)
 
-**Design rule (overpayment):** a payment larger than the balance is **blocked**.
-**Rejected entries** stay pending and are never added to the chain.
-**Customers can propose payments only**; the shopkeeper must approve them, because only the shop knows the cash was received. Credit is always the shopkeeper's decision.
+1. **Two-signature entries.** Every entry is signed by both the shopkeeper's phone and the customer's phone (ECDSA P-256), so neither side can add or change an entry alone.
+2. **Hash chain.** Each entry stores the SHA-256 fingerprint of the entry before it. Editing any old entry breaks the chain and shows a red warning.
+3. **Add-only history.** Entries are never edited or deleted. Mistakes are fixed with a **correction** entry that both sides approve.
+4. **Entry types.** Credit (udhaar), payment (wapsi), correction (durusti) and settled (hisaab barabar), each with its own icon, shape and colour.
+5. **Part-payments.** The balance is credits minus payments, so a customer can repay in any number of pieces.
+6. **Overpayment blocked.** A payment larger than the balance is refused (stated design rule).
+7. **Rejected entries never added.** A rejected entry stays pending until discarded and never enters the chain.
+
+### B. Shopkeeper side
+
+8. **Several shops per shopkeeper.** One account can run many shops. Each shop has its own key, its own customers and its own total; a switcher at the top of Home moves between them.
+9. **Any number of customers per shop.** Customer count, name search and an "Add another customer" button.
+10. **Pair by QR.** A new customer joins by scanning the shop's code; the same code works for every customer. No account or phone number needed.
+11. **Propose entries.** Credit, payment, correction and settled, entered on a large keypad and read aloud before signing.
+12. **Approve customer payment claims.** The shop reviews and approves or rejects payments the customer reports.
+13. **Angootha Mode** for customers without a smartphone: the entry is read aloud, the customer holds a thumb on the screen to confirm, and an optional photo of an inked-thumb slip is hashed into the chain. Labelled "thumb-confirmed, not signed by customer".
+14. **Paper slip with check code.** A 6-character code links each slip to its entry; the **Check slip** screen tells whether an old slip still matches the record.
+15. **SMS receipt** through the phone's own SMS app, in Roman Urdu so it shows on any basic phone.
+16. **Udhaar Passport.** When an account is settled, the shop issues a signed certificate of full repayment.
+
+### C. Customer side
+
+17. **Own signed copy of every ledger**, checked independently on the customer's phone and viewable offline at any time.
+18. **Review before approving.** Every shop entry is checked (signature, hash, link to the last entry, rules), shown large with rupee-note pictures and read aloud, then approved or rejected.
+19. **"I paid".** The customer records a cash payment, which is added only after the shopkeeper approves it. Customers can record payments only, never credit.
+20. **Several shops.** One customer can join many shops and sees each as a separate ledger with a combined total.
+21. **Passports.** Store Udhaar Passports and show them to a new shop, which can verify them offline.
+
+### D. Both sides
+
+22. **Dispute finder.** Two phones compare fingerprints and show the first entry where they differ, e.g. "Entry #1: Rs 500 vs Rs 800".
+23. **Bottom navigation bar.** Home, Scan, Slip or Passports, Settings, with large icons and words.
+24. **One scanner for every QR type.** Camera scanning, plus a paste-code fallback for laptops.
+
+### E. Works offline, survives power cuts
+
+25. **Fully offline after the first visit.** A service worker caches the app; no internet, server or account is needed.
+26. **Crash-safe saving.** Each entry is committed to the phone's database before the app says "saved".
+27. **Power Mode.** Dark, animation-free screen; switches on automatically on low battery where the browser supports it, with a manual switch always available.
+28. **Auto-update.** A new version installs and the app reloads itself once.
+
+### F. Urdu-first and accessible
+
+29. **Urdu (right-to-left) and English**, with Urdu or Western numerals.
+30. **Urdu speech, always in Urdu, offline.** Uses the phone's own Urdu voice if installed; otherwise 114 bundled Urdu audio clips.
+31. **Talking keypad and read-back** before any entry is signed.
+32. **Rupee-note pictures** show amounts as banknotes, so reading numbers is not required.
+33. **Not colour-only.** Shapes, icons and words carry meaning too; the full flow needs no hearing or speech.
+
+### G. Security and privacy
+
+34. **Keys made on the phone.** No hardcoded keys, no server, no third-party service, no AI.
+35. **PIN-encrypted storage.** Names, amounts, notes, photos and private keys are encrypted (PBKDF2 + AES-GCM).
+36. **Wrong-PIN lockout.** After 5 wrong PINs: 30 seconds, doubling with each further miss (max 1 hour).
+37. **Several accounts per device.** Each is separately encrypted; switching reloads the app so no unlocked key carries over. Erase an account from the lock screen if the PIN is forgotten.
+38. **Encrypted backup file** that restores with the same PIN.
+39. **Minimal data.** Only a name or nickname, amounts, an optional note and an optional phone number for SMS.
+
+### H. For judges and testing
+
+40. **Demo tamper button.** Secretly changes an old entry to show detection live, and can be undone.
+41. **Two phones on one laptop** using `?profile=customer` in the address, or the account switcher.
+42. **16 automated backend tests** (`npm test`) that simulate two phones.
 
 ---
 
@@ -53,7 +89,6 @@ Udhaar Chain gives a kiryana shopkeeper and their customer **the same signed rec
 
 ## Folder structure
 
-```
 udhaar-chain/
 ├── index.html               App shell (loads CSS, QR libs, app.js)
 ├── manifest.webmanifest     PWA manifest ("Add to Home Screen")
@@ -124,7 +159,7 @@ npm test
 
 1. Create a **public** repository named `udhaar-chain` on GitHub.
 2. Upload all files in this folder (drag-and-drop on GitHub works, or use git):
-   ```bash
+   bash
    git init && git add . && git commit -m "Udhaar Chain"
    git branch -M main
    git remote add origin https://github.com/<you>/udhaar-chain.git
@@ -166,7 +201,7 @@ When you change any file, bump `VERSION` in `sw.js` so phones fetch the update.
 
 Fill in after testing: lowest-spec phone, scan speed, battery use in normal and Power Mode.
 
----
+
 
 ## Honest limits
 
